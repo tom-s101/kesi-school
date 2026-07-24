@@ -1,11 +1,22 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { ArrowRight, Mail, CheckCircle2, ChevronDown } from "lucide-react";
 import Logo from "../components/Logo";
 import Button from "../components/Button";
 import { useAuth } from "../context/AuthContext";
 import { isSupabaseConfigured } from "../lib/supabaseClient";
-import { getSchools } from "../lib/api";
+
+// Static campus list — matches the schools table seed data in schema.sql.
+// Hardcoded here so the signup form works before the user is authenticated
+// (Supabase RLS blocks anonymous reads on the schools table by default).
+const CAMPUSES = [
+  { id: "agbalite",   name: "Katutubo Excel School – Agbalite" },
+  { id: "mamburao",   name: "Katutubo Excel School – Mamburao" },
+  { id: "sablayan",   name: "Katutubo Excel School – Sablayan" },
+  { id: "rizal",      name: "Katutubo Excel School – Rizal" },
+  { id: "magsaysay",  name: "Katutubo Excel School – Magsaysay" },
+  { id: "highschool", name: "Katutubo Excel High School" },
+];
 
 export default function Login() {
   const [mode, setMode] = useState("signin"); // signin | signup
@@ -13,34 +24,18 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [schoolId, setSchoolId] = useState("");
-  const [schools, setSchools] = useState([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [checkEmail, setCheckEmail] = useState(false);
   const { signIn, signUp } = useAuth();
   const navigate = useNavigate();
 
-  // Load school list when switching to signup tab
-  useEffect(() => {
-    if (mode === "signup" && isSupabaseConfigured && schools.length === 0) {
-      getSchools()
-        .then(setSchools)
-        .catch(() => {}); // silently fail — select shows empty if RLS blocks
-    }
-  }, [mode, schools.length]);
-
   const friendlyError = (err) => {
-    // Supabase trigger exceptions sometimes come back as "{}" or a raw object
     const raw = err?.message ?? "";
     if (!raw || raw === "{}" || raw === "[object Object]") {
       return "Something went wrong. Please try again, or contact your administrator.";
     }
-    // Whitelist trigger message
-    if (raw.includes("not authorized") || raw.includes("whitelist") || raw.includes("Allowed Emails")) {
-      return "This email isn't on the approved list yet. Ask your administrator to add it under Allowed Emails.";
-    }
-    // Database error wrapping the trigger message
-    if (raw.toLowerCase().includes("database error")) {
+    if (raw.includes("not authorized") || raw.includes("whitelist") || raw.includes("Allowed Emails") || raw.toLowerCase().includes("database error")) {
       return "This email isn't on the approved list yet. Ask your administrator to add it under Allowed Emails.";
     }
     return raw;
@@ -141,7 +136,6 @@ export default function Login() {
               </label>
             )}
 
-            {/* School / Campus selector — signup only */}
             {mode === "signup" && (
               <label className="block">
                 <span className="text-[13px] font-semibold text-ink-soft">School / Campus</span>
@@ -153,10 +147,8 @@ export default function Login() {
                     className="w-full appearance-none rounded-xl border border-line bg-white px-3.5 py-3 text-[15px] text-ink focus:border-moss-400 pr-9"
                   >
                     <option value="">— Select your campus —</option>
-                    {schools.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
+                    {CAMPUSES.map((s) => (
+                      <option key={s.id} value={s.id}>{s.name}</option>
                     ))}
                   </select>
                   <ChevronDown size={15} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-faint" />
