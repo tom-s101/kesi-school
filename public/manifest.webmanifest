@@ -1,0 +1,15 @@
+{
+  "name": "KESI Portal",
+  "short_name": "KESI Portal",
+  "description": "Katutubo Excel Schools digital records and forms portal",
+  "start_url": "/login",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F7F6F0",
+  "theme_color": "#2A2B24",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "/kesi-logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/kesi-logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
