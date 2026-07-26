@@ -11,31 +11,30 @@ import { teacherNav } from "../lib/nav";
 
 const QUARTERS = ["Q1", "Q2", "Q3", "Q4"];
 
+// ww = Quizzes & Vocabulary (12%), pt = Homework & Participation (3%), ex_te = Exam (85%)
+// st1/st2 preserved in DB for compatibility but hidden from UI
 const emptyFields = () => ({
-  ww_raw: 0, ww_hps: 50, pt_raw: 0, pt_hps: 30,
-  ex_st1_raw: 0, ex_st1_hps: 20, ex_st2_raw: 0, ex_st2_hps: 20, ex_te_raw: 0, ex_te_hps: 40,
+  ww_raw: 0, ww_hps: 10,
+  pt_raw: 0, pt_hps: 10,
+  ex_st1_raw: 0, ex_st1_hps: 0,
+  ex_st2_raw: 0, ex_st2_hps: 0,
+  ex_te_raw: 0, ex_te_hps: 100,
 });
 
 function toScoreShape(row) {
   return {
     ww: { raw: row.ww_raw, hps: row.ww_hps },
     pt: { raw: row.pt_raw, hps: row.pt_hps },
-    ex: {
-      st1: { raw: row.ex_st1_raw, hps: row.ex_st1_hps },
-      st2: { raw: row.ex_st2_raw, hps: row.ex_st2_hps },
-      te: { raw: row.ex_te_raw, hps: row.ex_te_hps },
-    },
+    ex: { te: { raw: row.ex_te_raw, hps: row.ex_te_hps } },
   };
 }
 
-function MiniInput({ value, onChange, width = "w-14" }) {
+function MiniInput({ value, onChange, width = "w-16" }) {
   return (
-    <input
-      type="number" inputMode="numeric" min={0} value={value}
+    <input type="number" inputMode="numeric" min={0} value={value}
       onFocus={(e) => e.target.select()}
       onChange={(e) => onChange(Number(e.target.value))}
-      className={`${width} rounded-lg border border-line bg-paper px-2 py-1.5 text-[14px] font-mono text-ink text-center focus:border-moss-400 focus:bg-white`}
-    />
+      className={`${width} rounded-lg border border-line bg-paper px-2 py-1.5 text-[14px] font-mono text-ink text-center focus:border-moss-400 focus:bg-white`} />
   );
 }
 
@@ -98,16 +97,14 @@ export default function Grades() {
       try {
         const roster = await getStudentsForSection(sectionId);
         if (cancelled) return;
-        setStudents(roster);
         if (isDescriptive) {
           const existing = await getRatingsForSection(sectionId, subject.id, quarter);
-          if (cancelled) return;
           setRatingCodes(Object.fromEntries(roster.map((s) => [s.enrollmentId, existing[s.enrollmentId] || "B"])));
         } else {
           const existing = await getScoresForSection(sectionId, subject.id, quarter);
-          if (cancelled) return;
           setFields(Object.fromEntries(roster.map((s) => [s.enrollmentId, existing[s.enrollmentId] || emptyFields()])));
         }
+        setStudents(roster);
       } catch (err) {
         if (!cancelled) setError(err.message);
       }
@@ -152,7 +149,8 @@ export default function Grades() {
       <AppShell nav={teacherNav()} subtitle="SY 2026–2027" title="Grades" roleLabel={profile?.full_name} schoolLabel={profile?.schools?.name}>
         <div className="rounded-2xl border border-dashed border-line bg-white p-10 text-center">
           <Inbox size={28} className="text-ink-faint mx-auto mb-3" />
-          <div className="font-display text-[17px] font-semibold text-ink">No sections assigned yet</div>
+          <div className="font-display text-[17px] font-semibold text-ink">No class set up yet</div>
+          <p className="text-[13.5px] text-ink-soft mt-1.5 max-w-sm mx-auto">Go to your dashboard to create your class section first.</p>
         </div>
       </AppShell>
     );
@@ -179,7 +177,6 @@ export default function Grades() {
             <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
           </div>
         )}
-
         <div className="relative">
           <select value={quarter} onChange={(e) => goTo(undefined, undefined, e.target.value)}
             className="appearance-none rounded-xl border border-line bg-white pl-3.5 pr-9 py-2.5 text-[14.5px] font-medium text-ink focus:border-moss-400">
@@ -187,7 +184,6 @@ export default function Grades() {
           </select>
           <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
         </div>
-
         {!isDescriptive && subjects.length > 0 && (
           <div className="relative">
             <select value={subjectId} onChange={(e) => setParams({ subject: e.target.value, q: quarter })}
@@ -197,7 +193,6 @@ export default function Grades() {
             <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
           </div>
         )}
-
         {students && students.length > 4 && (
           <div className="relative flex-1 min-w-[160px] max-w-xs">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
@@ -210,14 +205,14 @@ export default function Grades() {
       {section && isDescriptive && (
         <div className="flex items-start gap-2.5 rounded-xl bg-brass-50 border border-brass-200 px-4 py-3 mb-5 text-[13px] text-brass-700">
           <Info size={16} className="shrink-0 mt-0.5" />
-          <span>Grade {section.grade_level} is on descriptive grading under DepEd Order No. 015, s. 2026 — rate demonstrated competency instead of entering numeric scores.</span>
+          <span>Grade {section.grade_level} uses descriptive grading — rate demonstrated competency instead of entering numeric scores.</span>
         </div>
       )}
 
       {!students ? (
         <div className="text-ink-faint text-[14px] py-10 text-center">Loading…</div>
       ) : students.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-white p-8 text-center text-[14px] text-ink-soft">No learners enrolled in this section yet.</div>
+        <div className="rounded-2xl border border-dashed border-line bg-white p-8 text-center text-[14px] text-ink-soft">No learners enrolled yet. Add them from your dashboard.</div>
       ) : filteredStudents.length === 0 ? (
         <div className="text-center text-[13.5px] text-ink-faint py-8">No learner matches "{search}".</div>
       ) : isDescriptive ? (
@@ -243,8 +238,8 @@ export default function Grades() {
       ) : (
         <>
           <div className="flex items-center gap-2 text-[12px] text-ink-faint mb-3">
-            <span className="font-semibold text-ink-soft">Weights for {subject?.name}:</span>
-            {subject?.cluster === "clusterA" ? "Written Work 20% · Performance Tasks 50% · Examinations 30%" : "Written Work 20% · Performance Tasks 60% · Examinations 20%"}
+            <span className="font-semibold text-ink-soft">Weights:</span>
+            Quizzes &amp; Vocabulary 12% · Homework &amp; Participation 3% · Exam 85%
           </div>
           <div className="rounded-2xl border border-line bg-white overflow-hidden divide-y divide-line">
             {filteredStudents.map((s) => {
@@ -270,29 +265,19 @@ export default function Grades() {
                   </div>
                   <div className="flex flex-wrap gap-x-5 gap-y-2.5">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] text-ink-faint w-8">WW</span>
+                      <span className="text-[11px] font-semibold text-ink-faint uppercase w-10">Quiz</span>
                       <MiniInput value={f.ww_raw} onChange={(v) => setField(s.enrollmentId, "ww_raw", v)} />
-                      <span className="text-[11px] text-ink-faint">/{f.ww_hps}</span>
+                      <span className="text-[11px] text-ink-faint">/ <MiniInput value={f.ww_hps} onChange={(v) => setField(s.enrollmentId, "ww_hps", v)} width="w-14" /></span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] text-ink-faint w-8">PT</span>
+                      <span className="text-[11px] font-semibold text-ink-faint uppercase w-10">HW</span>
                       <MiniInput value={f.pt_raw} onChange={(v) => setField(s.enrollmentId, "pt_raw", v)} />
-                      <span className="text-[11px] text-ink-faint">/{f.pt_hps}</span>
+                      <span className="text-[11px] text-ink-faint">/ <MiniInput value={f.pt_hps} onChange={(v) => setField(s.enrollmentId, "pt_hps", v)} width="w-14" /></span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] text-ink-faint w-10">ST1</span>
-                      <MiniInput value={f.ex_st1_raw} onChange={(v) => setField(s.enrollmentId, "ex_st1_raw", v)} width="w-12" />
-                      <span className="text-[11px] text-ink-faint">/{f.ex_st1_hps}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] text-ink-faint w-10">ST2</span>
-                      <MiniInput value={f.ex_st2_raw} onChange={(v) => setField(s.enrollmentId, "ex_st2_raw", v)} width="w-12" />
-                      <span className="text-[11px] text-ink-faint">/{f.ex_st2_hps}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] text-ink-faint w-8">TE</span>
+                      <span className="text-[11px] font-semibold text-ink-faint uppercase w-10">Exam</span>
                       <MiniInput value={f.ex_te_raw} onChange={(v) => setField(s.enrollmentId, "ex_te_raw", v)} />
-                      <span className="text-[11px] text-ink-faint">/{f.ex_te_hps}</span>
+                      <span className="text-[11px] text-ink-faint">/ <MiniInput value={f.ex_te_hps} onChange={(v) => setField(s.enrollmentId, "ex_te_hps", v)} width="w-14" /></span>
                     </div>
                   </div>
                 </div>

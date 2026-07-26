@@ -3,24 +3,18 @@ import { computeGrade } from "../lib/grading";
 import { ArrowRight } from "lucide-react";
 
 const initial = {
-  ww: { raw: 45, hps: 50 },
-  pt: { raw: 27, hps: 30 },
-  ex: { st1: { raw: 17, hps: 20 }, st2: { raw: 18, hps: 20 }, te: { raw: 36, hps: 40 } },
+  ww: { raw: 9, hps: 10 },
+  pt: { raw: 3, hps: 3 },
+  ex: { te: { raw: 80, hps: 100 } },
 };
 
 function NumField({ label, value, onChange, max }) {
   return (
     <label className="flex flex-col gap-1">
       <span className="text-[11px] font-semibold text-ink-faint uppercase tracking-wide">{label}</span>
-      <input
-        type="number"
-        inputMode="decimal"
-        min={0}
-        max={max}
-        value={value}
+      <input type="number" inputMode="decimal" min={0} max={max} value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full rounded-lg border border-line bg-paper px-2.5 py-1.5 text-[15px] font-mono text-ink focus:border-moss-400 focus:bg-white transition-colors"
-      />
+        className="w-full rounded-lg border border-line bg-paper px-2.5 py-1.5 text-[15px] font-mono text-ink focus:border-moss-400 focus:bg-white transition-colors" />
     </label>
   );
 }
@@ -28,15 +22,6 @@ function NumField({ label, value, onChange, max }) {
 export default function GradeCalculatorDemo() {
   const [scores, setScores] = useState(initial);
   const result = useMemo(() => computeGrade(scores, "clusterA"), [scores]);
-
-  const set = (path, val) => {
-    setScores((prev) => {
-      const next = structuredClone(prev);
-      if (path[0] === "ex") next.ex[path[1]][path[2]] = val;
-      else next[path[0]][path[1]] = val;
-      return next;
-    });
-  };
 
   return (
     <div className="rounded-2xl border border-line bg-white shadow-lift p-5 sm:p-6">
@@ -47,16 +32,16 @@ export default function GradeCalculatorDemo() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-        <NumField label="Written Work (raw)" value={scores.ww.raw} onChange={(v) => set(["ww", "raw"], v)} />
-        <NumField label="Performance Task (raw)" value={scores.pt.raw} onChange={(v) => set(["pt", "raw"], v)} />
-        <NumField label="Summative Tests (raw)" value={scores.ex.st1.raw} onChange={(v) => set(["ex", "st1", "raw"], v)} />
-        <NumField label="Term Exam (raw)" value={scores.ex.te.raw} onChange={(v) => set(["ex", "te", "raw"], v)} />
+      <div className="grid grid-cols-3 gap-3 mb-5">
+        <NumField label="Quizzes & Vocab (raw)" value={scores.ww.raw} onChange={(v) => setScores((p) => ({ ...p, ww: { ...p.ww, raw: v } }))} />
+        <NumField label="Homework & Participation (raw)" value={scores.pt.raw} onChange={(v) => setScores((p) => ({ ...p, pt: { ...p.pt, raw: v } }))} />
+        <NumField label="Exam (raw)" value={scores.ex.te.raw} onChange={(v) => setScores((p) => ({ ...p, ex: { te: { ...p.ex.te, raw: v } } }))} />
       </div>
 
       <div className="flex items-center gap-2 text-[11px] text-ink-faint mb-4">
-        <span>Written Work 20%</span><span>·</span><span>Performance Tasks 50%</span><span>·</span><span>Examinations 30%</span>
-        <span className="ml-auto italic">DepEd Order 015, s. 2026</span>
+        <span>Quizzes &amp; Vocabulary 12%</span><span>·</span>
+        <span>Homework &amp; Participation 3%</span><span>·</span>
+        <span>Exams 85%</span>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 sm:gap-4 rounded-xl bg-paper-sunk px-4 py-4">
@@ -73,15 +58,12 @@ export default function GradeCalculatorDemo() {
           <span className={`inline-flex items-center rounded-full px-3 py-1 text-[12px] font-semibold ${
             result.descriptor.tone === "moss" ? "bg-moss-100 text-moss-700" :
             result.descriptor.tone === "brass" ? "bg-brass-100 text-brass-700" : "bg-rose-50 text-rose-500"
-          }`}>
-            {result.descriptor.label}
-          </span>
+          }`}>{result.descriptor.label}</span>
           <span className="text-[11px] text-ink-faint mt-1">{result.descriptor.tag}</span>
         </div>
       </div>
       <p className="text-[12.5px] text-ink-faint mt-3 leading-relaxed">
-        This is the same computation a teacher's Written Work, Performance Task, and Exam entries trigger
-        automatically inside the portal — no calculator, no transmutation table to look up by hand.
+        Quizzes &amp; Vocabulary (12%) + Homework &amp; Participation (3%) + Exam (85%) — computed automatically from the scores a teacher enters.
       </p>
     </div>
   );

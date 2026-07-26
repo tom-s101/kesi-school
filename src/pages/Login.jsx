@@ -1,25 +1,22 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { ArrowRight, Mail, CheckCircle2, ChevronDown } from "lucide-react";
+import { ArrowRight, Mail, ChevronDown } from "lucide-react";
 import Logo from "../components/Logo";
 import Button from "../components/Button";
 import { useAuth } from "../context/AuthContext";
 import { isSupabaseConfigured } from "../lib/supabaseClient";
 
-// Static campus list — matches the schools table seed data in schema.sql.
-// Hardcoded here so the signup form works before the user is authenticated
-// (Supabase RLS blocks anonymous reads on the schools table by default).
 const CAMPUSES = [
-  { id: "agbalite",   name: "Katutubo Excel School – Agbalite" },
-  { id: "mamburao",   name: "Katutubo Excel School – Mamburao" },
-  { id: "sablayan",   name: "Katutubo Excel School – Sablayan" },
-  { id: "rizal",      name: "Katutubo Excel School – Rizal" },
-  { id: "magsaysay",  name: "Katutubo Excel School – Magsaysay" },
-  { id: "highschool", name: "Katutubo Excel High School" },
+  { id: "agbalite",     name: "KESI Agbalite – Paluan" },
+  { id: "pinagbayanan", name: "KESI Pinagbayanan – Paluan" },
+  { id: "binuangan",    name: "KESI Binuangan – Paluan" },
+  { id: "baraas",       name: "KESI Baraas" },
+  { id: "sulongipil",   name: "KESI Sulong Ipil" },
+  { id: "kaupawan",     name: "Kaupawan Academy – Mamburao" },
 ];
 
 export default function Login() {
-  const [mode, setMode] = useState("signin"); // signin | signup
+  const [mode, setMode] = useState("signin");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,12 +29,9 @@ export default function Login() {
 
   const friendlyError = (err) => {
     const raw = err?.message ?? "";
-    if (!raw || raw === "{}" || raw === "[object Object]") {
-      return "Something went wrong. Please try again, or contact your administrator.";
-    }
-    if (raw.includes("not authorized") || raw.includes("whitelist") || raw.includes("Allowed Emails") || raw.toLowerCase().includes("database error")) {
-      return "This email isn't on the approved list yet. Ask your administrator to add it under Allowed Emails.";
-    }
+    if (!raw || raw === "{}" || raw === "[object Object]") return "Something went wrong. Please try again.";
+    if (raw.toLowerCase().includes("database error") || raw.includes("whitelist") || raw.includes("not authorized"))
+      return "Account creation failed. Please contact your administrator.";
     return raw;
   };
 
@@ -70,8 +64,9 @@ export default function Login() {
         <div className="max-w-sm rounded-2xl border border-brass-200 bg-brass-50 p-6">
           <h1 className="font-display text-[19px] font-semibold text-ink mb-2">Backend not connected yet</h1>
           <p className="text-[14px] text-ink-soft leading-relaxed">
-            This preview isn't pointed at a Supabase project. Add <code className="font-mono text-[13px]">VITE_SUPABASE_URL</code> and{" "}
-            <code className="font-mono text-[13px]">VITE_SUPABASE_ANON_KEY</code> to a <code className="font-mono text-[13px]">.env</code> file — see README.md.
+            Add <code className="font-mono text-[13px]">VITE_SUPABASE_URL</code> and{" "}
+            <code className="font-mono text-[13px]">VITE_SUPABASE_ANON_KEY</code> to a{" "}
+            <code className="font-mono text-[13px]">.env</code> file — see README.md.
           </p>
         </div>
       </div>
@@ -86,8 +81,7 @@ export default function Login() {
           <Mail size={26} className="text-moss-600 mx-auto mb-3" />
           <h1 className="font-display text-[19px] font-semibold text-ink mb-2">Check your email</h1>
           <p className="text-[14px] text-ink-soft leading-relaxed">
-            We sent a confirmation link to <span className="font-medium text-ink">{email}</span>. Once you confirm,
-            come back and sign in.
+            We sent a confirmation link to <span className="font-medium text-ink">{email}</span>. Confirm it, then come back and sign in.
           </p>
           <Button variant="outline" size="sm" className="mt-5" onClick={() => { setCheckEmail(false); setMode("signin"); }}>
             Back to sign in
@@ -110,9 +104,7 @@ export default function Login() {
               {mode === "signin" ? "Welcome back" : "Create your account"}
             </h1>
             <p className="text-ink-soft text-[14.5px] mt-1.5">
-              {mode === "signin"
-                ? "Sign in to your school's portal."
-                : "Select your campus and fill in your details below."}
+              {mode === "signin" ? "Sign in to your school's portal." : "Choose your campus and fill in your details."}
             </p>
           </div>
 
@@ -129,36 +121,32 @@ export default function Login() {
             </div>
 
             {mode === "signup" && (
-              <label className="block">
-                <span className="text-[13px] font-semibold text-ink-soft">Full name</span>
-                <input required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Juana D. Reyes"
-                  className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-3 text-[15px] text-ink focus:border-moss-400" />
-              </label>
-            )}
+              <>
+                <label className="block">
+                  <span className="text-[13px] font-semibold text-ink-soft">Full name</span>
+                  <input required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Your full name"
+                    className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-3 text-[15px] text-ink focus:border-moss-400" />
+                </label>
 
-            {mode === "signup" && (
-              <label className="block">
-                <span className="text-[13px] font-semibold text-ink-soft">School / Campus</span>
-                <div className="relative mt-1.5">
-                  <select
-                    required
-                    value={schoolId}
-                    onChange={(e) => setSchoolId(e.target.value)}
-                    className="w-full appearance-none rounded-xl border border-line bg-white px-3.5 py-3 text-[15px] text-ink focus:border-moss-400 pr-9"
-                  >
-                    <option value="">— Select your campus —</option>
-                    {CAMPUSES.map((s) => (
-                      <option key={s.id} value={s.id}>{s.name}</option>
-                    ))}
-                  </select>
-                  <ChevronDown size={15} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-faint" />
-                </div>
-              </label>
+                <label className="block">
+                  <span className="text-[13px] font-semibold text-ink-soft">Your school</span>
+                  <div className="relative mt-1.5">
+                    <select required value={schoolId} onChange={(e) => setSchoolId(e.target.value)}
+                      className="w-full appearance-none rounded-xl border border-line bg-white px-3.5 py-3 text-[15px] text-ink focus:border-moss-400 pr-9">
+                      <option value="">— Select your campus —</option>
+                      {CAMPUSES.map((s) => (
+                        <option key={s.id} value={s.id}>{s.name}</option>
+                      ))}
+                    </select>
+                    <ChevronDown size={15} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-faint" />
+                  </div>
+                </label>
+              </>
             )}
 
             <label className="block">
               <span className="text-[13px] font-semibold text-ink-soft">Email</span>
-              <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@kesi.edu.ph"
+              <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="your@email.com"
                 className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-3 text-[15px] text-ink focus:border-moss-400" />
             </label>
 
@@ -175,13 +163,6 @@ export default function Login() {
             <Button type="submit" size="lg" className="w-full" disabled={busy} iconRight={busy ? undefined : ArrowRight}>
               {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
             </Button>
-
-            {mode === "signup" && (
-              <p className="flex items-start gap-1.5 text-[12.5px] text-ink-faint leading-relaxed">
-                <CheckCircle2 size={14} className="shrink-0 mt-0.5" />
-                Your email must be on your administrator's approved list before you can sign up.
-              </p>
-            )}
           </form>
         </div>
       </div>

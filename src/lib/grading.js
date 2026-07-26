@@ -1,24 +1,16 @@
-// Grading engine modeled on DepEd Order No. 015, s. 2026
-// "Revised Guidelines on Classroom Assessment, Grading System and
-// Awards and Recognition for the K to 12 Basic Education Program"
-//
-// This is a *demonstration* implementation for the KESI Portal draft.
-// It mirrors the SY 2026-2027 transition rules: Key Stage 1 (K-3) is
-// moving to descriptive grading grade-by-grade, while Key Stages 2-4
-// (Grades 4-12) keep numerical grading with new component weights and
-// an adjusted transmutation table for this transition year.
+// Grading engine for KESI Portal
+// Component weights: Quizzes & Vocabulary 12%, Homework & Participation 3%, Exams 85%
 
-// ---- Component weights by learning-area cluster (Grades 4-10) ----
 export const WEIGHTS = {
-  clusterA: { label: "English / Filipino / Math / Science / AP / GMRC", ww: 0.2, pt: 0.5, ex: 0.3 },
-  clusterB: { label: "EPP-TLE / MAPEH", ww: 0.2, pt: 0.6, ex: 0.2 },
+  clusterA: { label: "Quizzes & Vocab / Homework & Participation / Exams", ww: 0.12, pt: 0.03, ex: 0.85 },
+  clusterB: { label: "Quizzes & Vocab / Homework & Participation / Exams", ww: 0.12, pt: 0.03, ex: 0.85 },
 };
 
-// Distribution of the Examinations component itself
-export const EXAM_DISTRIBUTION = { st1: 0.3, st2: 0.3, te: 0.4 };
+// Single exam score — all 85% goes to the term exam (te).
+// st1 and st2 are kept in the DB schema for compatibility but unused in the UI.
+export const EXAM_DISTRIBUTION = { st1: 0, st2: 0, te: 1.0 };
 
 // ---- Adjusted Transmutation Table, SY 2026-2027 ----
-// Each row: [minInitialGrade, maxInitialGrade, transmutedGrade]
 const TRANSMUTATION_TABLE = [
   [99.5, 100, 100], [98.32, 99.49, 99], [97.14, 98.31, 98], [95.96, 97.13, 97],
   [94.78, 95.95, 96], [93.6, 94.77, 95], [92.42, 93.59, 94], [91.24, 92.41, 93],
@@ -39,23 +31,12 @@ export function pct(raw, hps) {
   return Math.max(0, Math.min(100, v));
 }
 
-// Combines Summative Test 1, Summative Test 2, and the Term Exam into one
-// Examinations percentage. Weights are 30/30/40 when all three have been
-// recorded (hps > 0) — DepEd's standard split. If only some have been
-// recorded so far (e.g. a WhatsApp-submitted single exam score, or a
-// quarter that's still in progress), the remaining weight redistributes
-// proportionally across whatever *is* present rather than treating a
-// not-yet-given assessment as a zero.
+// Exam percentage — uses only te (term exam) at 100% weight.
+// st1/st2 are preserved in the DB but not used in calculation.
 export function examPercentage(ex) {
-  const parts = [
-    { pct: pct(ex?.st1?.raw, ex?.st1?.hps), weight: EXAM_DISTRIBUTION.st1, present: (ex?.st1?.hps || 0) > 0 },
-    { pct: pct(ex?.st2?.raw, ex?.st2?.hps), weight: EXAM_DISTRIBUTION.st2, present: (ex?.st2?.hps || 0) > 0 },
-    { pct: pct(ex?.te?.raw, ex?.te?.hps), weight: EXAM_DISTRIBUTION.te, present: (ex?.te?.hps || 0) > 0 },
-  ];
-  const present = parts.filter((p) => p.present);
-  if (present.length === 0) return 0;
-  const totalWeight = present.reduce((s, p) => s + p.weight, 0);
-  return present.reduce((s, p) => s + p.pct * (p.weight / totalWeight), 0);
+  const teHps = ex?.te?.hps || 0;
+  if (teHps <= 0) return 0;
+  return pct(ex?.te?.raw, teHps);
 }
 
 export function transmute(initialGrade) {
@@ -72,47 +53,36 @@ export function descriptor(numericGrade) {
   return { label: "Emerging", tag: "Nagsisimula", tone: "rose" };
 }
 
-// scores shape:
-// { ww: {raw, hps}, pt: {raw, hps}, ex: { st1:{raw,hps}, st2:{raw,hps}, te:{raw,hps} } }
+// scores shape: { ww:{raw,hps}, pt:{raw,hps}, ex:{te:{raw,hps}} }
 export function computeGrade(scores, clusterKey = "clusterA") {
-  const w = WEIGHTS[clusterKey];
-
+  const w = WEIGHTS[clusterKey] || WEIGHTS.clusterA;
   const wwPS = pct(scores.ww?.raw, scores.ww?.hps);
   const ptPS = pct(scores.pt?.raw, scores.pt?.hps);
   const exPS = examPercentage(scores.ex);
-
-  const wwWS = wwPS * w.ww;
-  const ptWS = ptPS * w.pt;
-  const exWS = exPS * w.ex;
-
-  const initialGrade = wwWS + ptWS + exWS;
+  const initialGrade = wwPS * w.ww + ptPS * w.pt + exPS * w.ex;
   const termGrade = transmute(initialGrade);
-
   return {
     wwPS, ptPS, exPS,
-    wwWS, ptWS, exWS,
-    initialGrade,
-    termGrade,
+    wwWS: wwPS * w.ww, ptWS: ptPS * w.pt, exWS: exPS * w.ex,
+    initialGrade, termGrade,
     descriptor: descriptor(termGrade),
   };
 }
 
-// Key Stage 1 descriptive scale (Grades 1-3)
 export const DESCRIPTIVE_SCALE_G1_3 = [
-  { code: "A", label: "Advancing", tag: "Namumukod-tangi", tone: "moss" },
-  { code: "B", label: "Benchmarking", tag: "Napamamalas", tone: "moss" },
-  { code: "C", label: "Connecting", tag: "Natutungo", tone: "brass" },
-  { code: "D", label: "Developing", tag: "Napauunlad", tone: "brass" },
-  { code: "E", label: "Emerging", tag: "Nagsisimula", tone: "rose" },
+  { code: "A", label: "Advancing",    tag: "Namumukod-tangi", tone: "moss" },
+  { code: "B", label: "Benchmarking", tag: "Napamamalas",     tone: "moss" },
+  { code: "C", label: "Connecting",   tag: "Natutungo",       tone: "brass" },
+  { code: "D", label: "Developing",   tag: "Napauunlad",      tone: "brass" },
+  { code: "E", label: "Emerging",     tag: "Nagsisimula",     tone: "rose" },
 ];
 
 export const DESCRIPTIVE_SCALE_K = [
   { code: "CO", label: "Consistent", tag: "Palagiang Naipapakita", tone: "moss" },
-  { code: "DV", label: "Developing", tag: "Pauunlad", tone: "brass" },
-  { code: "BG", label: "Beginning", tag: "Nagsisimula", tone: "rose" },
+  { code: "DV", label: "Developing", tag: "Pauunlad",              tone: "brass" },
+  { code: "BG", label: "Beginning",  tag: "Nagsisimula",           tone: "rose" },
 ];
 
-// SY 2026-2027 rollout: which grading mode applies to which grade level right now
 export function gradingModeFor(gradeLevel) {
   if (gradeLevel === "K") return "descriptive-k";
   if (gradeLevel === "1") return "descriptive";
